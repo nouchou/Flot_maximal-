@@ -1,0 +1,1006 @@
+{% extends 'flot_max/base.html' %}
+
+{% block title %}Modifier {{ network.name }} - Calcul de Flot Maximal{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <!-- Network Information Card -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-edit me-2"></i>
+                    Modifier le réseau : {{ network.name }}
+                </h4>
+            </div>
+            
+            <div class="card-body">
+                <form method="post" id="networkForm">
+                    {% csrf_token %}
+                    <input type="hidden" name="save_network" value="1">
+                    
+                    <div class="row">
+                        <div class="col-md-12 mb-3">
+                            <label for="{{ network_form.name.id_for_label }}" class="form-label">
+                                <i class="fas fa-tag me-1"></i>{{ network_form.name.label }}
+                            </label>
+                            {{ network_form.name }}
+                            {% if network_form.name.errors %}
+                                <div class="text-danger mt-1">
+                                    {% for error in network_form.name.errors %}
+                                        <small>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ network_form.source_node.id_for_label }}" class="form-label">
+                                <i class="fas fa-dot-circle me-1 text-success"></i>{{ network_form.source_node.label }}
+                            </label>
+                            {{ network_form.source_node }}
+                            {% if network_form.source_node.errors %}
+                                <div class="text-danger mt-1">
+                                    {% for error in network_form.source_node.errors %}
+                                        <small>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ network_form.sink_node.id_for_label }}" class="form-label">
+                                <i class="fas fa-bullseye me-1 text-danger"></i>{{ network_form.sink_node.label }}
+                            </label>
+                            {{ network_form.sink_node }}
+                            {% if network_form.sink_node.errors %}
+                                <div class="text-danger mt-1">
+                                    {% for error in network_form.sink_node.errors %}
+                                        <small>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'calcul_flot:view_network' network.id %}" class="btn btn-outline-secondary">
+                            <i class="fas fa-arrow-left me-2"></i>Retour
+                        </a>
+                        
+                        <button type="submit" class="btn btn-primary" id="saveNetworkBtn">
+                            <i class="fas fa-save me-2"></i>Sauvegarder
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Bulk Edge Addition Card -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-plus-square me-2 d-flex ArrowLeft" ></i>
+                    Ajout d'arcs en masse
+                </h5>
+            </div>
+            
+            <div class="card-body">
+                <form method="post" id="bulkEdgeForm">
+                    {% csrf_token %}
+                    <input type="hidden" name="add_edges" value="1">
+                    
+                    <div class="mb-3">
+                        <label for="{{ bulk_edge_form.edges_text.id_for_label }}" class="form-label">
+                            {{ bulk_edge_form.edges_text.label }}
+                        </label>
+                        {{ bulk_edge_form.edges_text }}
+                        <div class="form-text">
+                            <strong>Format :</strong> nœud_source nœud_destination capacité<br>
+                            <strong>Exemple :</strong><br>
+                            A B 10<br>
+                            B C 15<br>
+                            C D 8
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between align-items-center">
+                        <button type="button" class="btn btn-outline-info" onclick="showBulkExamples()">
+                            <i class="fas fa-lightbulb me-2"></i>Voir des exemples
+                        </button>
+                        
+                        <button type="submit" class="btn btn-success" id="addEdgesBtn">
+                            <i class="fas fa-plus me-2"></i>Ajouter les arcs
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Individual Edge Addition Card -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-plus-circle me-2"></i>
+                    Ajout d'arc individuel
+                </h5>
+                <button class="btn btn-outline-primary btn-sm" onclick="toggleEdgeForm()">
+                    <i class="fas fa-plus me-1"></i>Nouveau
+                </button>
+            </div>
+            
+            <div class="card-body" id="individualEdgeForm" style="display: none;">
+                <form method="post" id="singleEdgeForm">
+                    {% csrf_token %}
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label for="{{ edge_form.from_node.id_for_label }}" class="form-label">
+                                <i class="fas fa-dot-circle me-1"></i>{{ edge_form.from_node.label }}
+                            </label>
+                            {{ edge_form.from_node }}
+                        </div>
+                        
+                        <div class="col-md-4 mb-3">
+                            <label for="{{ edge_form.to_node.id_for_label }}" class="form-label">
+                                <i class="fas fa-bullseye me-1"></i>{{ edge_form.to_node.label }}
+                            </label>
+                            {{ edge_form.to_node }}
+                        </div>
+                        
+                        <div class="col-md-4 mb-3">
+                            <label for="{{ edge_form.capacity.id_for_label }}" class="form-label">
+                                <i class="fas fa-tachometer-alt me-1"></i>{{ edge_form.capacity.label }}
+                            </label>
+                            {{ edge_form.capacity }}
+                        </div>
+                    </div>
+                    
+                    <div class="text-end">
+                        <button type="button" class="btn btn-outline-secondary me-2" onclick="toggleEdgeForm()">
+                            Annuler
+                        </button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-plus me-2"></i>Ajouter l'arc
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Sidebar with Current Edges -->
+    <div class="col-lg-4">
+        <!-- Network Statistics -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-chart-bar me-2"></i>
+                    Statistiques du réseau
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-4">
+                        <div class="stats-number text-primary">{{ edges.count }}</div>
+                        <small class="text-muted">Arcs</small>
+                    </div>
+                    <div class="col-4">
+                        <div class="stats-number text-success">
+                            {% if edges %}
+                                {{ edges|length|add:"-1"|add:network.source_node|add:network.sink_node|length }}
+                            {% else %}
+                                2
+                            {% endif %}
+                        </div>
+                        <small class="text-muted">Nœuds</small>
+                    </div>
+                    <div class="col-4">
+                        <div class="stats-number text-info">
+                            {% if network.solutions.exists %}
+                                {{ network.solutions.first.max_flow_value|floatformat:0 }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </div>
+                        <small class="text-muted">Flot Max</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Current Edges List -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h6 class="mb-0">
+                    <i class="fas fa-list me-2"></i>
+                    Arcs actuels ({{ edges.count }})
+                </h6>
+                {% if edges %}
+                    <button class="btn btn-outline-danger btn-sm" onclick="confirmDeleteAllEdges()">
+                        <i class="fas fa-trash me-1"></i>Tout supprimer
+                    </button>
+                {% endif %}
+            </div>
+            
+            <div class="card-body p-0">
+                {% if edges %}
+                    <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                        <table class="table table-sm mb-0">
+                            <thead class="table-light sticky-top">
+                                <tr>
+                                    <th>De</th>
+                                    <th>Vers</th>
+                                    <th>Capacité</th>
+                                    <th width="100">Actions</th>  <!-- Augmenter la largeur pour les 2 boutons -->
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for edge in edges %}
+                                <tr id="edge-row-{{ edge.id }}">
+                                    <td>
+                                        <span class="badge bg-{% if edge.from_node == network.source_node %}success{% elif edge.from_node == network.sink_node %}danger{% else %}info{% endif %}">
+                                            {{ edge.from_node }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{% if edge.to_node == network.source_node %}success{% elif edge.to_node == network.sink_node %}danger{% else %}info{% endif %}">
+                                            {{ edge.to_node }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="fw-bold">{{ edge.capacity|floatformat:0 }}</span>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-outline-primary btn-sm" 
+                                                    onclick="editEdge({{ edge.id }}, '{{ edge.from_node }}', '{{ edge.to_node }}', {{ edge.capacity }})"
+                                                    title="Modifier">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                            <button class="btn btn-outline-danger btn-sm" 
+                                                    onclick="deleteEdge({{ edge.id }}, '{{ edge.from_node }}', '{{ edge.to_node }}')"
+                                                    title="Supprimer">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-plus-circle text-muted mb-2" style="font-size: 2rem;"></i>
+                        <p class="text-muted mb-0">Aucun arc défini</p>
+                        <small class="text-muted">Ajoutez des arcs pour construire votre réseau</small>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Quick Actions -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h6 class="mb-0">
+                    <i class="fas fa-bolt me-2"></i>
+                    Actions rapides
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    {% if edges %}
+                        <a href="{% url 'calcul_flot:view_network' network.id %}" class="btn btn-outline-primary">
+                            <i class="fas fa-eye me-2"></i>Visualiser le réseau
+                        </a>
+
+
+                        <button class="btn btn-outline-info" onclick="exportNetwork()">
+                            <i class="fas fa-download me-2"></i>Exporter
+                        </button>
+                    {% else %}
+                        <button class="btn btn-outline-secondary" disabled>
+                            <i class="fas fa-exclamation-triangle me-2"></i>Ajoutez des arcs d'abord
+                        </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Examples Modal -->
+<div class="modal fade" id="examplesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-lightbulb me-2"></i>Exemples d'ajout en masse
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6 class="text-primary">Réseau simple</h6>
+                        <div class="bg-light p-3 rounded mb-3">
+                            <code>
+                                {{ network.source_node }} A 10<br>
+                                A {{ network.sink_node }} 15<br>
+                                {{ network.source_node }} B 8<br>
+                                B {{ network.sink_node }} 12
+                            </code>
+                        </div>
+                        
+                        <h6 class="text-success">Réseau en série</h6>
+                        <div class="bg-light p-3 rounded mb-3">
+                            <code>
+                                {{ network.source_node }} A 20<br>
+                                A B 15<br>
+                                B C 18<br>
+                                C {{ network.sink_node }} 12
+                            </code>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <h6 class="text-warning">Réseau complexe</h6>
+                        <div class="bg-light p-3 rounded mb-3">
+                            <code>
+                                {{ network.source_node }} A 25<br>
+                                {{ network.source_node }} B 20<br>
+                                A C 15<br>
+                                A D 18<br>
+                                B D 22<br>
+                                B E 16<br>
+                                C {{ network.sink_node }} 20<br>
+                                D {{ network.sink_node }} 25<br>
+                                E {{ network.sink_node }} 18
+                            </code>
+                        </div>
+                        
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <strong>Conseil :</strong> Vous pouvez copier-coller ces exemples et les adapter à vos nœuds.
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                <button type="button" class="btn btn-primary" onclick="useExample('simple')">
+                    Utiliser l'exemple simple
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Confirmation Modal -->
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="confirmModalTitle">Confirmation</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="confirmModalBody">
+                <!-- Content will be set by JavaScript -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <button type="button" class="btn btn-danger" id="confirmModalAction">Confirmer</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Ajouter un nouveau modal pour l'édition -->
+<div class="modal fade" id="editEdgeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Modifier l'arc</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editEdgeForm" onsubmit="return false;">
+                    <input type="hidden" id="editEdgeId">
+                    <div class="mb-3">
+                        <label class="form-label">De : <span id="editFromNode" class="fw-bold"></span></label>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Vers : <span id="editToNode" class="fw-bold"></span></label>
+                    </div>
+                    <div class="mb-3">
+                        <label for="editCapacity" class="form-label">Capacité :</label>
+                        <input type="number" class="form-control" id="editCapacity" min="0" step="1" required>
+                        <div id="editCapacityError" class="text-danger mt-1" style="display:none;"></div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <button type="button" class="btn btn-primary" id="saveEdgeBtn">
+                    <i class="fas fa-save me-2"></i>Enregistrer
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stats-number {
+        font-size: 1.8rem;
+        font-weight: 700;
+    }
+    
+    .table-responsive {
+        border-radius: 8px;
+    }
+    
+    .sticky-top {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+    }
+
+    
+    .form-control, .form-select {
+        border: 2px solid #e2e8f0;
+        border-radius: 8px;
+    }
+    
+    .form-control:focus, .form-select:focus {
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.25);
+    }
+    
+    #individualEdgeForm {
+        transition: all 0.3s ease;
+    }
+    
+    code {
+        line-height: 1.8;
+    }
+
+    /* Style du formulaire d'ajout en masse */
+    #bulkEdgeForm {
+        width: 100%;
+    }
+
+    #bulkEdgeForm textarea {
+        width: 50%;
+        min-height: 120px;
+        font-family: monospace;
+        padding: 1rem;
+        resize: vertical;
+    }
+
+    #bulkEdgeForm .form-text {
+        font-size: 0.875rem;
+        color: #6c757d;
+        margin-top: 0.5rem;
+        padding: 0.5rem;
+        background-color: #f8f9fa;
+        border-radius: 4px;
+    }
+
+    /* Ajustement de la largeur du conteneur */
+    .card-body {
+        padding: 1.25rem;
+    }
+
+    .mb-3 {
+        margin-bottom: 1rem !important;
+        width: 100%;
+    }
+
+    /* Assurer que les labels et les champs sont alignés */
+    .form-label {
+        display: block;
+        margin-bottom: 0.5rem;
+    }
+
+    /* Correction de l'alignement des boutons */
+    .d-flex.justify-content-between {
+        width: 100%;
+        margin-top: 1rem;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Check if template was selected in create page
+    const templateData = sessionStorage.getItem('selectedTemplate');
+    if (templateData) {
+        const template = JSON.parse(templateData);
+        applyTemplateEdges(template);
+        sessionStorage.removeItem('selectedTemplate');
+    }
+    
+    // Form submissions
+    const forms = ['networkForm', 'bulkEdgeForm', 'singleEdgeForm'];
+    forms.forEach(formId => {
+        const form = document.getElementById(formId);
+        if (form) {
+            form.addEventListener('submit', function(e) {
+                const submitBtn = form.querySelector('button[type="submit"]');
+                if (submitBtn) {
+                    FlotApp.showLoading(submitBtn);
+                }
+            });
+        }
+    });
+});
+
+// Apply template edges from create page
+function applyTemplateEdges(template) {
+    if (template.edges && template.edges.length > 0) {
+        const edgesText = template.edges
+            .map(edge => `${edge.from} ${edge.to} ${edge.capacity}`)
+            .join('\n');
+        
+        const textArea = document.querySelector('textarea[name="edges_text"]');
+        if (textArea) {
+            textArea.value = edgesText;
+            FlotApp.showNotification(`${template.edges.length} arcs du modèle "${template.name}" ont été ajoutés. Cliquez sur "Ajouter les arcs" pour les enregistrer.`, 'info');
+        }
+    }
+}
+
+// Toggle individual edge form
+function toggleEdgeForm() {
+    const form = document.getElementById('individualEdgeForm');
+    if (form.style.display === 'none') {
+        form.style.display = 'block';
+        form.scrollIntoView({ behavior: 'smooth' });
+    } else {
+        form.style.display = 'none';
+    }
+}
+
+// Show bulk examples modal
+function showBulkExamples() {
+    const modal = new bootstrap.Modal(document.getElementById('examplesModal'));
+    modal.show();
+}
+
+// Use example from modal
+function useExample(type) {
+    const sourceNode = '{{ network.source_node }}';
+    const sinkNode = '{{ network.sink_node }}';
+    
+    let exampleText = '';
+    
+    if (type === 'simple') {
+        exampleText = `${sourceNode} A 10\nA ${sinkNode} 15\n${sourceNode} B 8\nB ${sinkNode} 12`;
+    } else if (type === 'series') {
+        exampleText = `${sourceNode} A 20\nA B 15\nB C 18\nC ${sinkNode} 12`;
+    } else if (type === 'complex') {
+        exampleText = `${sourceNode} A 25\n${sourceNode} B 20\nA C 15\nA D 18\nB D 22\nB E 16\nC ${sinkNode} 20\nD ${sinkNode} 25\nE ${sinkNode} 18`;
+    }
+    
+    const textArea = document.querySelector('textarea[name="edges_text"]');
+    if (textArea) {
+        textArea.value = exampleText;
+    }
+    
+    // Close modal
+    const modal = bootstrap.Modal.getInstance(document.getElementById('examplesModal'));
+    modal.hide();
+    
+    FlotApp.showNotification('Exemple appliqué ! Vous pouvez maintenant modifier les valeurs et ajouter les arcs.', 'success');
+}
+
+// Delete single edge
+function deleteEdge(edgeId, fromNode, toNode) {
+    const modal = document.getElementById('confirmModal');
+    const title = document.getElementById('confirmModalTitle');
+    const body = document.getElementById('confirmModalBody');
+    const action = document.getElementById('confirmModalAction');
+    
+    title.textContent = 'Supprimer l\'arc';
+    body.innerHTML = `
+        <p>Êtes-vous sûr de vouloir supprimer l'arc suivant ?</p>
+        <div class="alert alert-warning">
+            <strong>${fromNode} → ${toNode}</strong>
+        </div>
+        <p class="text-muted">Cette action est irréversible.</p>
+    `;
+    
+    action.onclick = function() {
+        performDeleteEdge(edgeId);
+        bootstrap.Modal.getInstance(modal).hide();
+    };
+    
+    const bsModal = new bootstrap.Modal(modal);
+    bsModal.show();
+}
+
+// Perform edge deletion
+async function performDeleteEdge(edgeId) {
+    try {
+        const response = await fetch(`/api/edge/${edgeId}/delete/`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        if (response.ok) {
+            const row = document.getElementById(`edge-row-${edgeId}`);
+            if (row) {
+                row.style.transition = 'opacity 0.3s ease';
+                row.style.opacity = '0';
+                setTimeout(() => {
+                    row.remove();
+                    updateStats();
+                }, 300);
+            }
+            FlotApp.showNotification('Arc supprimé avec succès', 'success');
+        } else {
+            throw new Error('Erreur lors de la suppression');
+        }
+    } catch (error) {
+        console.error('Erreur:', error);
+        FlotApp.showNotification('Erreur lors de la suppression de l\'arc', 'danger');
+    }
+}
+
+// Confirm delete all edges
+function confirmDeleteAllEdges() {
+    const modal = document.getElementById('confirmModal');
+    const title = document.getElementById('confirmModalTitle');
+    const body = document.getElementById('confirmModalBody');
+    const action = document.getElementById('confirmModalAction');
+    
+    title.textContent = 'Supprimer tous les arcs';
+    body.innerHTML = `
+        <p>Êtes-vous sûr de vouloir supprimer <strong>tous les arcs</strong> de ce réseau ?</p>
+        <div class="alert alert-danger">
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            Cette action est irréversible et supprimera également toutes les solutions existantes.
+        </div>
+    `;
+    
+    action.onclick = function() {
+        performDeleteAllEdges();
+        bootstrap.Modal.getInstance(modal).hide();
+    };
+    
+    const bsModal = new bootstrap.Modal(modal);
+    bsModal.show();
+}
+
+// Perform delete all edges
+async function performDeleteAllEdges() {
+    try {
+        const response = await fetch(`/api/network/{{ network.id }}/edges/delete-all/`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        if (response.ok) {
+            location.reload();
+        } else {
+            throw new Error('Erreur lors de la suppression');
+        }
+    } catch (error) {
+        console.error('Erreur:', error);
+        FlotApp.showNotification('Erreur lors de la suppression des arcs', 'danger');
+    }
+}
+
+// Quick solve
+async function quickSolve() {
+    try {
+        const button = event.target;
+        const originalContent = button.innerHTML;
+        button.disabled = true;
+        button.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Calcul en cours...';
+
+        const response = await fetch(`/calcul_flot/network/{{ network.id }}/solve/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+            },
+            body: JSON.stringify({
+                algorithm: 'ford_fulkerson',
+                trace_steps: true
+            })
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+            showNotification('Flot maximal calculé avec succès!', 'success');
+            // Rediriger vers la page de visualisation
+            setTimeout(() => {
+                window.location.href = data.redirect_url;
+            }, 1500);
+        } else {
+            throw new Error(data.error || 'Erreur lors du calcul');
+        }
+
+    } catch (error) {
+        console.error('Erreur:', error);
+        showNotification(error.message, 'danger');
+    } finally {
+        const button = event.target;
+        button.disabled = false;
+        button.innerHTML = '<i class="fas fa-play"></i> Calcul Rapide';
+    }
+}
+
+function showAlert(type, message) {
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type} alert-dismissible fade show`;
+    alertDiv.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.querySelector('.card-body').insertAdjacentElement('afterbegin', alertDiv);
+    
+    setTimeout(() => alertDiv.remove(), 5000);
+}
+
+// Correction : rendre le bouton "Exporter" fonctionnel dans edit_network
+function exportNetwork() {
+    // Ouvre le téléchargement du graphe du réseau au format DOT (Graphviz)
+    window.open("{% url 'calcul_flot:export_network_data' network.id %}?format=dot", "_blank");
+    // Pour exporter en JSON, utilisez :
+    // window.open("{% url 'calcul_flot:export_network_data' network.id %}?format=json", "_blank");
+}
+
+// Update statistics
+function updateStats() {
+    const edgeRows = document.querySelectorAll('[id^="edge-row-"]');
+    const edgeCount = edgeRows.length;
+    
+    // Update edge count in stats
+    const statsElements = document.querySelectorAll('.stats-number');
+    if (statsElements[0]) {
+        statsElements[0].textContent = edgeCount;
+    }
+}
+
+// Get CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+// ...existing code pour l'édition...
+function editEdge(edgeId, fromNode, toNode, capacity) {
+    document.getElementById('editEdgeId').value = edgeId;
+    document.getElementById('editFromNode').textContent = fromNode;
+    document.getElementById('editToNode').textContent = toNode;
+    document.getElementById('editCapacity').value = capacity;
+    
+    const modal = new bootstrap.Modal(document.getElementById('editEdgeModal'));
+    modal.show();
+}
+
+async function updateEdge() {
+    const edgeId = document.getElementById('editEdgeId').value;
+    const capacity = document.getElementById('editCapacity').value;
+    
+    try {
+        const response = await fetch(`/api/edge/${edgeId}/update/`, {
+            method: 'PUT',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ capacity: parseFloat(capacity) })
+        });
+        
+        if (response.ok) {
+            const data = await response.json();
+            
+            // Fermer le modal
+            const modal = bootstrap.Modal.getInstance(document.getElementById('editEdgeModal'));
+            modal.hide();
+            
+            // Mettre à jour l'affichage de la capacité dans le tableau
+            const capacityCell = document.querySelector(`#edge-row-${edgeId} .fw-bold`);
+            if (capacityCell) {
+                capacityCell.textContent = capacity;
+            }
+            
+            // Mettre à jour les statistiques
+            updateNetworkStats(data.network_stats);
+            
+            // Mettre à jour le graphe si présent
+            if (typeof network !== 'undefined') {
+                updateNetworkGraph(data.solution.flow_data);
+            }
+            
+            // Mettre à jour l'interface
+            FlotApp.showNotification('Arc et solution mis à jour avec succès', 'success');
+        } else {
+            throw new Error('Erreur lors de la modification');
+        }
+    } catch (error) {
+        console.error('Erreur:', error);
+        FlotApp.showNotification('Erreur lors de la modification de l\'arc', 'danger');
+    }
+}
+
+function updateNetworkStats(stats) {
+    // Mettre à jour les statistiques affichées
+    const statsElements = document.querySelectorAll('.stats-number');
+    if (statsElements[0]) statsElements[0].textContent = stats.total_edges;
+    if (statsElements[2]) statsElements[2].textContent = stats.max_flow;
+}
+
+function updateNetworkGraph(flowData) {
+    edges.forEach(edge => {
+        const flow = flowData[edge.from]?.[edge.to] || 0;
+        const edgeData = {
+            id: edge.id,
+            label: `${flow}/${edge.capacity}`,
+            width: flow === edge.capacity ? 3 : 2,
+            color: {
+                color: flow === edge.capacity ? '#dc3545' : 
+                       flow > 0 ? '#198754' : '#6c757d'
+            }
+        };
+        edges.update(edgeData);
+    });
+}
+
+// Validation et enregistrement de la capacité modifiée
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('saveEdgeBtn').onclick = async function() {
+        const capacityInput = document.getElementById('editCapacity');
+        const errorDiv = document.getElementById('editCapacityError');
+        const value = capacityInput.value;
+        if (value === '' || isNaN(value) || parseFloat(value) < 0) {
+            errorDiv.textContent = "Veuillez entrer une capacité valide (nombre positif).";
+            errorDiv.style.display = "block";
+            capacityInput.classList.add('is-invalid');
+            return;
+        }
+        errorDiv.style.display = "none";
+        capacityInput.classList.remove('is-invalid');
+        // Appel AJAX pour sauvegarder la modification immédiatement
+        const edgeId = document.getElementById('editEdgeId').value;
+        try {
+            const response = await fetch(`/api/edge/${edgeId}/update/`, {
+                method: 'PUT',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ capacity: parseFloat(value) })
+            });
+            if (response.ok) {
+                let data = {};
+                try {
+                    data = await response.json();
+                } catch (e) {
+                    throw new Error('Réponse du serveur invalide');
+                }
+                if (data.error) {
+                    // Correction : forcer le rechargement si erreur "Source ou puits invalide"
+                    if (data.error.toLowerCase().includes('source') || data.error.toLowerCase().includes('puits')) {
+                        window.location.reload();
+                        return;
+                    }
+                    throw new Error(data.error);
+                }
+                // Fermer le modal
+                const modal = bootstrap.Modal.getInstance(document.getElementById('editEdgeModal'));
+                modal.hide();
+                // Mettre à jour la capacité dans le tableau
+                const capacityCell = document.querySelector(`#edge-row-${edgeId} .fw-bold`);
+                if (capacityCell) {
+                    capacityCell.textContent = value;
+                }
+                // Afficher notification
+                if (typeof FlotApp !== "undefined" && FlotApp.showNotification) {
+                    FlotApp.showNotification('Arc modifié et sauvegardé avec succès', 'success');
+                } else {
+                    alert('Arc modifié et sauvegardé avec succès');
+                }
+                setTimeout(() => {
+                    window.location.reload();
+                }, 800);
+            } else {
+                let errMsg = 'Erreur lors de la modification';
+                try {
+                    const errData = await response.json();
+                    if (errData && errData.error) {
+                        // Correction : forcer le rechargement si erreur "Source ou puits invalide"
+                        if (errData.error.toLowerCase().includes('source') || errData.error.toLowerCase().includes('puits')) {
+                            window.location.reload();
+                            return;
+                        }
+                        errMsg = errData.error;
+                    }
+                } catch (e) {}
+                throw new Error(errMsg);
+            }
+        } catch (error) {
+            errorDiv.textContent = error.message || "Erreur lors de la sauvegarde.";
+            errorDiv.style.display = "block";
+        }
+    };
+    // Empêcher la soumission par entrée
+    document.getElementById('editEdgeForm').onsubmit = function(e) {
+        e.preventDefault();
+        document.getElementById('saveEdgeBtn').click();
+        return false;
+    };
+});
+
+// Correction : rendre le bouton "Calcul Rapide" fonctionnel dans edit_network
+document.addEventListener('DOMContentLoaded', function() {
+    const quickSolveForm = document.querySelector('form[action*="solve_max_flow"]');
+    if (quickSolveForm) {
+        quickSolveForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const btn = quickSolveForm.querySelector('button[type="submit"]');
+            if (btn) btn.disabled = true;
+
+            fetch(quickSolveForm.action, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken'),
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    algorithm: 'ford_fulkerson',
+                    trace_steps: true
+                })
+            })
+            .then(resp => resp.json())
+            .then(data => {
+                // Correction : rediriger explicitement vers la page d'affichage du graphe
+                if (data.success) {
+                    window.location.href = "{% url 'calcul_flot:view_network' network.id %}";
+                } else {
+                    let msg = data.error || 'Erreur lors du calcul';
+                    if (typeof FlotApp !== "undefined" && FlotApp.showNotification) {
+                        FlotApp.showNotification(msg, 'danger');
+                    } else {
+                        alert(msg);
+                    }
+                }
+            })
+            .catch(error => {
+                if (typeof FlotApp !== "undefined" && FlotApp.showNotification) {
+                    FlotApp.showNotification('Erreur réseau', 'danger');
+                } else {
+                    alert('Erreur réseau');
+                }
+            })
+            .finally(() => {
+                if (btn) btn.disabled = false;
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,509 @@
+{% extends 'flot_max/base.html' %}
+
+{% block title %}Créer un réseau - Calcul de Flot Maximal{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-plus-circle me-2"></i>
+                    Créer un nouveau réseau
+                </h4>
+            </div>
+            
+            <div class="card-body">
+                <form method="post" id="networkForm">
+                    {% csrf_token %}
+                    
+                    <!-- Network Information -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <h5 class="text-primary mb-3">
+                                <i class="fas fa-info-circle me-2"></i>
+                                Informations du réseau
+                            </h5>
+                        </div>
+                        
+                        <div class="col-md-12 mb-3">
+                            <label for="{{ network_form.name.id_for_label }}" class="form-label">
+                                <i class="fas fa-tag me-1"></i>{{ network_form.name.label }}
+                            </label>
+                            {{ network_form.name }}
+                            {% if network_form.name.help_text %}
+                                <div class="form-text">{{ network_form.name.help_text }}</div>
+                            {% endif %}
+                            {% if network_form.name.errors %}
+                                <div class="text-danger mt-1">
+                                    {% for error in network_form.name.errors %}
+                                        <small>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ network_form.source_node.id_for_label }}" class="form-label">
+                                <i class="fas fa-dot-circle me-1 text-success"></i>{{ network_form.source_node.label }}
+                            </label>
+                            {{ network_form.source_node }}
+                            {% if network_form.source_node.help_text %}
+                                <div class="form-text">{{ network_form.source_node.help_text }}</div>
+                            {% endif %}
+                            {% if network_form.source_node.errors %}
+                                <div class="text-danger mt-1">
+                                    {% for error in network_form.source_node.errors %}
+                                        <small>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ network_form.sink_node.id_for_label }}" class="form-label">
+                                <i class="fas fa-bullseye me-1 text-danger"></i>{{ network_form.sink_node.label }}
+                            </label>
+                            {{ network_form.sink_node }}
+                            {% if network_form.sink_node.help_text %}
+                                <div class="form-text">{{ network_form.sink_node.help_text }}</div>
+                            {% endif %}
+                            {% if network_form.sink_node.errors %}
+                                <div class="text-danger mt-1">
+                                    {% for error in network_form.sink_node.errors %}
+                                        <small>{{ error }}</small>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    
+                    <!-- Quick Setup Templates -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <h5 class="text-primary mb-3">
+                                <i class="fas fa-magic me-2"></i>
+                                Modèles rapides
+                            </h5>
+                            <p class="text-muted mb-3">Choisissez un modèle prédéfini pour commencer rapidement :</p>
+                            
+                            <div class="row">
+                                <div class="col-md-4 mb-3">
+                                    <div class="card border-2 template-card" data-template="simple">
+                                        <div class="card-body text-center">
+                                            <i class="fas fa-arrow-right text-primary mb-2" style="font-size: 2rem;"></i>
+                                            <h6>Réseau simple</h6>
+                                            <small class="text-muted">Source → Puits</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="col-md-4 mb-3">
+                                    <div class="card border-2 template-card" data-template="parallel">
+                                        <div class="card-body text-center">
+                                            <i class="fas fa-grip-lines text-success mb-2" style="font-size: 2rem;"></i>
+                                            <h6>Chemins parallèles</h6>
+                                            <small class="text-muted">Plusieurs chemins</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="col-md-4 mb-3">
+                                    <div class="card border-2 template-card" data-template="complex">
+                                        <div class="card-body text-center">
+                                            <i class="fas fa-project-diagram text-warning mb-2" style="font-size: 2rem;"></i>
+                                            <h6>Réseau complexe</h6>
+                                            <small class="text-muted">Nœuds intermédiaires</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Action Buttons -->
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="d-flex justify-content-between">
+                                <a href="{% url 'calcul_flot:index' %}" class="btn btn-outline-secondary">
+                                    <i class="fas fa-arrow-left me-2"></i>Retour
+                                </a>
+                                
+                                <div>
+                                    <button type="submit" class="btn btn-primary" id="submitBtn">
+                                        <i class="fas fa-save me-2"></i>Créer le réseau
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Help Card -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-question-circle me-2"></i>
+                    Aide à la création
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-lightbulb me-2 text-warning"></i>Conseils</h6>
+                        <ul class="list-unstyled">
+                            <li class="mb-2">
+                                <i class="fas fa-check text-success me-2"></i>
+                                Choisissez des noms de nœuds courts et explicites
+                            </li>
+                            <li class="mb-2">
+                                <i class="fas fa-check text-success me-2"></i>
+                                Le nœud source et le nœud puits doivent être différents
+                            </li>
+                            <li class="mb-2">
+                                <i class="fas fa-check text-success me-2"></i>
+                                Vous pourrez ajouter les arcs après la création
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-info-circle me-2 text-info"></i>Étapes suivantes</h6>
+                        <ol class="list-unstyled">
+                            <li class="mb-2">
+                                <span class="badge bg-primary me-2">1</span>
+                                Créer le réseau de base
+                            </li>
+                            <li class="mb-2">
+                                <span class="badge bg-primary me-2">2</span>
+                                Ajouter les arcs et capacités
+                            </li>
+                            <li class="mb-2">
+                                <span class="badge bg-primary me-2">3</span>
+                                Résoudre avec un algorithme
+                            </li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Template Preview Modal -->
+<div class="modal fade" id="templateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-eye me-2"></i>Aperçu du modèle
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="templatePreview">
+                <!-- Template preview will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                <button type="button" class="btn btn-primary" id="applyTemplate">
+                    <i class="fas fa-check me-2"></i>Utiliser ce modèle
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .template-card {
+        cursor: pointer;
+        transition: all 0.3s ease;
+        border-color: #dee2e6 !important;
+    }
+    
+    .template-card:hover {
+        border-color: var(--primary-color) !important;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    
+    .template-card.selected {
+        border-color: var(--primary-color) !important;
+        background-color: rgba(37, 99, 235, 0.05);
+    }
+    
+    .form-control, .form-select {
+        border: 2px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 0.75rem;
+        font-size: 1rem;
+    }
+    
+    .form-control:focus, .form-select:focus {
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.25);
+    }
+    
+    .form-label {
+        font-weight: 600;
+        color: #374151;
+        margin-bottom: 0.5rem;
+    }
+    
+    .card-header h4, .card-header h5 {
+        color: #1f2937;
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const templateCards = document.querySelectorAll('.template-card');
+    const networkForm = document.getElementById('networkForm');
+    const submitBtn = document.getElementById('submitBtn');
+    let selectedTemplate = null;
+    
+    // Template definitions
+    const templates = {
+        simple: {
+            name: 'Réseau Simple',
+            description: 'Un réseau avec une connexion directe entre source et puits',
+            preview: `
+                <div class="text-center mb-3">
+                    <h6>Réseau Simple</h6>
+                    <p class="text-muted">Structure : Source → Puits</p>
+                </div>
+                <div class="d-flex justify-content-center align-items-center" style="height: 200px;">
+                    <div class="d-flex align-items-center">
+                        <div class="badge bg-success p-3 me-4">S</div>
+                        <i class="fas fa-arrow-right text-primary fs-2 me-4"></i>
+                        <div class="badge bg-danger p-3">P</div>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <strong>Arcs suggérés :</strong>
+                    <ul class="mt-2">
+                        <li>S → P (capacité: 10)</li>
+                    </ul>
+                </div>
+            `,
+            edges: [
+                {from: 'S', to: 'P', capacity: 10}
+            ]
+        },
+        parallel: {
+            name: 'Chemins Parallèles',
+            description: 'Plusieurs chemins parallèles entre source et puits',
+            preview: `
+                <div class="text-center mb-3">
+                    <h6>Chemins Parallèles</h6>
+                    <p class="text-muted">Structure : Source → [A, B] → Puits</p>
+                </div>
+                <div class="d-flex justify-content-center align-items-center" style="height: 200px;">
+                    <div class="d-flex align-items-center">
+                        <div class="badge bg-success p-3 me-3">S</div>
+                        <div class="d-flex flex-column me-3">
+                            <i class="fas fa-arrow-right text-primary mb-2"></i>
+                            <i class="fas fa-arrow-right text-primary mt-2"></i>
+                        </div>
+                        <div class="d-flex flex-column me-3">
+                            <div class="badge bg-info p-2 mb-2">A</div>
+                            <div class="badge bg-info p-2 mt-2">B</div>
+                        </div>
+                        <div class="d-flex flex-column me-3">
+                            <i class="fas fa-arrow-right text-primary mb-2"></i>
+                            <i class="fas fa-arrow-right text-primary mt-2"></i>
+                        </div>
+                        <div class="badge bg-danger p-3">P</div>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <strong>Arcs suggérés :</strong>
+                    <ul class="mt-2">
+                        <li>S → A (capacité: 8)</li>
+                        <li>S → B (capacité: 6)</li>
+                        <li>A → P (capacité: 8)</li>
+                        <li>B → P (capacité: 6)</li>
+                    </ul>
+                </div>
+            `,
+            edges: [
+                {from: 'S', to: 'A', capacity: 8},
+                {from: 'S', to: 'B', capacity: 6},
+                {from: 'A', to: 'P', capacity: 8},
+                {from: 'B', to: 'P', capacity: 6}
+            ]
+        },
+        complex: {
+            name: 'Réseau Complexe',
+            description: 'Un réseau avec plusieurs nœuds intermédiaires',
+            preview: `
+                <div class="text-center mb-3">
+                    <h6>Réseau Complexe</h6>
+                    <p class="text-muted">Structure : Source → [A, B] → [C, D] → Puits</p>
+                </div>
+                <div class="d-flex justify-content-center align-items-center" style="height: 200px;">
+                    <div class="network-diagram">
+                        <svg width="400" height="150" viewBox="0 0 400 150">
+                            <!-- Nodes -->
+                            <circle cx="50" cy="75" r="20" fill="#059669" />
+                            <text x="50" y="80" text-anchor="middle" fill="white" font-weight="bold">S</text>
+                            
+                            <circle cx="150" cy="45" r="15" fill="#0891b2" />
+                            <text x="150" y="50" text-anchor="middle" fill="white" font-size="12">A</text>
+                            
+                            <circle cx="150" cy="105" r="15" fill="#0891b2" />
+                            <text x="150" y="110" text-anchor="middle" fill="white" font-size="12">B</text>
+                            
+                            <circle cx="250" cy="45" r="15" fill="#0891b2" />
+                            <text x="250" y="50" text-anchor="middle" fill="white" font-size="12">C</text>
+                            
+                            <circle cx="250" cy="105" r="15" fill="#0891b2" />
+                            <text x="250" y="110" text-anchor="middle" fill="white" font-size="12">D</text>
+                            
+                            <circle cx="350" cy="75" r="20" fill="#dc2626" />
+                            <text x="350" y="80" text-anchor="middle" fill="white" font-weight="bold">P</text>
+                            
+                            <!-- Edges -->
+                            <defs>
+                                <marker id="arrowhead" markerWidth="10" markerHeight="7" 
+                                        refX="0" refY="3.5" orient="auto">
+                                    <polygon points="0 0, 10 3.5, 0 7" fill="#374151" />
+                                </marker>
+                            </defs>
+                            
+                            <line x1="70" y1="65" x2="130" y2="50" stroke="#374151" stroke-width="2" marker-end="url(#arrowhead)" />
+                            <line x1="70" y1="85" x2="130" y2="100" stroke="#374151" stroke-width="2" marker-end="url(#arrowhead)" />
+                            <line x1="165" y1="45" x2="235" y2="45" stroke="#374151" stroke-width="2" marker-end="url(#arrowhead)" />
+                            <line x1="165" y1="105" x2="235" y2="105" stroke="#374151" stroke-width="2" marker-end="url(#arrowhead)" />
+                            <line x1="165" y1="55" x2="235" y2="95" stroke="#374151" stroke-width="2" marker-end="url(#arrowhead)" />
+                            <line x1="270" y1="55" x2="330" y2="70" stroke="#374151" stroke-width="2" marker-end="url(#arrowhead)" />
+                            <line x1="270" y1="95" x2="330" y2="80" stroke="#374151" stroke-width="2" marker-end="url(#arrowhead)" />
+                        </svg>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <strong>Arcs suggérés :</strong>
+                    <ul class="mt-2 small">
+                        <li>S → A (capacité: 7), S → B (capacité: 5)</li>
+                        <li>A → C (capacité: 4), A → D (capacité: 3)</li>
+                        <li>B → D (capacité: 5)</li>
+                        <li>C → P (capacité: 6), D → P (capacité: 8)</li>
+                    </ul>
+                </div>
+            `,
+            edges: [
+                {from: 'S', to: 'A', capacity: 7},
+                {from: 'S', to: 'B', capacity: 5},
+                {from: 'A', to: 'C', capacity: 4},
+                {from: 'A', to: 'D', capacity: 3},
+                {from: 'B', to: 'D', capacity: 5},
+                {from: 'C', to: 'P', capacity: 6},
+                {from: 'D', to: 'P', capacity: 8}
+            ]
+        }
+    };
+    
+    // Handle template card clicks
+    templateCards.forEach(card => {
+        card.addEventListener('click', function() {
+            // Remove selected class from all cards
+            templateCards.forEach(c => c.classList.remove('selected'));
+            
+            // Add selected class to clicked card
+            this.classList.add('selected');
+            
+            // Store selected template
+            selectedTemplate = this.dataset.template;
+            
+            // Show template preview modal
+            showTemplatePreview(selectedTemplate);
+        });
+    });
+    
+    // Show template preview
+    function showTemplatePreview(templateKey) {
+        const template = templates[templateKey];
+        const previewContainer = document.getElementById('templatePreview');
+        
+        previewContainer.innerHTML = template.preview;
+        
+        const modal = new bootstrap.Modal(document.getElementById('templateModal'));
+        modal.show();
+        
+        // Handle apply template button
+        document.getElementById('applyTemplate').onclick = function() {
+            applyTemplate(templateKey);
+            modal.hide();
+        };
+    }
+    
+    // Apply template to form
+    function applyTemplate(templateKey) {
+        const template = templates[templateKey];
+        
+        // Update form fields based on template
+        if (templateKey === 'simple') {
+            document.getElementById('id_source_node').value = 'S';
+            document.getElementById('id_sink_node').value = 'P';
+        } else if (templateKey === 'parallel') {
+            document.getElementById('id_source_node').value = 'S';
+            document.getElementById('id_sink_node').value = 'P';
+        } else if (templateKey === 'complex') {
+            document.getElementById('id_source_node').value = 'S';
+            document.getElementById('id_sink_node').value = 'P';
+        }
+        
+        // Store template data for later use
+        sessionStorage.setItem('selectedTemplate', JSON.stringify(template));
+        
+        FlotApp.showNotification(`Modèle "${template.name}" appliqué. Les arcs seront ajoutés après la création du réseau.`, 'success');
+    }
+    
+    // Form submission
+    networkForm.addEventListener('submit', function(e) {
+        const nameField = document.getElementById('id_name');
+        const sourceField = document.getElementById('id_source_node');
+        const sinkField = document.getElementById('id_sink_node');
+        
+        // Basic validation
+        if (!nameField.value.trim()) {
+            e.preventDefault();
+            FlotApp.showNotification('Veuillez saisir un nom pour le réseau', 'warning');
+            nameField.focus();
+            return;
+        }
+        
+        if (!sourceField.value.trim()) {
+            e.preventDefault();
+            FlotApp.showNotification('Veuillez spécifier le nœud source', 'warning');
+            sourceField.focus();
+            return;
+        }
+        
+        if (!sinkField.value.trim()) {
+            e.preventDefault();
+            FlotApp.showNotification('Veuillez spécifier le nœud puits', 'warning');
+            sinkField.focus();
+            return;
+        }
+        
+        if (sourceField.value.trim() === sinkField.value.trim()) {
+            e.preventDefault();
+            FlotApp.showNotification('Le nœud source et le nœud puits doivent être différents', 'warning');
+            sinkField.focus();
+            return;
+        }
+        
+        // Show loading state
+        FlotApp.showLoading(submitBtn);
+    });
+    
+    // Auto-focus on name field
+    document.getElementById('id_name').focus();
+});
+</script>
+{% endblock %}

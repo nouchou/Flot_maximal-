@@ -1,0 +1,343 @@
+{% extends 'flot_max/base.html' %}
+
+{% block title %}Accueil - Calcul de Flot Maximal{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Header Section -->
+    <div class="col-12 mb-4">
+        <div class="card stats-card">
+            <div class="card-body text-center py-5">
+                <h1 class="display-4 fw-bold mb-3">
+                    <i class="fas fa-project-diagram me-3"></i>
+                    Calcul de Flot Maximal
+                </h1>
+                <p class="lead mb-4">
+                    Résolvez vos problèmes de flot maximal avec des algorithmes avancés et une visualisation interactive
+                </p>
+                <a href="{% url 'calcul_flot:create_network' %}" class="btn btn-light btn-lg">
+                    <i class="fas fa-plus me-2"></i>Créer un nouveau réseau
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Statistics Cards -->
+    <div class="col-md-4 mb-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="stats-number text-primary ">{{ networks.count }}</div>
+                <h5 class="card-title text-muted">Réseaux créés</h5>
+                <p class="card-text">Total des réseaux dans votre base de données</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="stats-number text-success">
+                    {{ networks_resolus }}
+                </div>
+                <h5 class="card-title text-muted">Réseaux résolus</h5>
+                <p class="card-text">Réseaux avec au moins une solution</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4 mb-4">
+        <div class="card text-center">
+            <div class="card-body">
+                <div class="stats-number text-info">3</div>
+                <h5 class="card-title text-muted">Algorithmes</h5>
+                <p class="card-text">Ford-Fulkerson, Manuel Bloch, Edmonds-Karp</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Networks List -->
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-network-wired me-2"></i>
+                    Vos Réseaux
+                </h5>
+                <div>
+                    <button class="btn btn-outline-secondary btn-sm me-2" onclick="refreshNetworks()">
+                        <i class="fas fa-sync-alt me-1"></i>Actualiser
+                    </button>
+                    <a href="{% url 'calcul_flot:create_network' %}" class="btn btn-primary btn-sm">
+                        <i class="fas fa-plus me-1"></i>Nouveau
+                    </a>
+                </div>
+            </div>
+            
+            <div class="card-body">
+                {% if networks %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th><i class="fas fa-tag me-1"></i>Nom du réseau</th>
+                                    <th><i class="fas fa-dot-circle me-1"></i>Source</th>
+                                    <th><i class="fas fa-bullseye me-1"></i>Puits</th>
+                                    <th><i class="fas fa-arrows-alt me-1"></i>Arcs</th>
+                                    <th><i class="fas fa-chart-line me-1"></i>Solutions</th>
+                                    <th><i class="fas fa-calendar me-1"></i>Créé le</th>
+                                    <th><i class="fas fa-cogs me-1"></i>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for network in networks %}
+                                <tr class="network-row" data-network-id="{{ network.id }}">
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <div class="network-icon me-2">
+                                                <i class="fas fa-project-diagram text-primary"></i>
+                                            </div>
+                                            <div>
+                                                <strong>{{ network.name }}</strong>
+                                                {% if network.solutions.exists %}
+                                                    <span class="badge bg-success ms-2">Résolu</span>
+                                                {% else %}
+                                                    <span class="badge bg-warning ms-2">Non résolu</span>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-success">{{ network.source_node }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-danger">{{ network.sink_node }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-info">{{ network.edges.count }} arcs</span>
+                                    </td>
+                                    <td>
+                                        {% if network.solutions.exists %}
+                                            <div class="d-flex align-items-center">
+                                                <span class="badge bg-primary me-2">{{ network.solutions.count }}</span>
+                                                <small class="text-muted">
+                                                    Max: {{ network.solutions.first.max_flow_value|floatformat:2 }}
+                                                </small>
+                                            </div>
+                                        {% else %}
+                                            <span class="text-muted">Aucune</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <small class="text-muted">
+                                            {{ network.created_at|date:"d/m/Y H:i" }}
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <a href="{% url 'calcul_flot:view_network' network.id %}" 
+                                               class="btn btn-outline-primary btn-sm" 
+                                               title="Voir le réseau">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                            <a href="{% url 'calcul_flot:edit_network' network.id %}" 
+                                               class="btn btn-outline-secondary btn-sm" 
+                                               title="Modifier">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                            {% if not network.solutions.exists %}
+                                            <button class="btn btn-outline-success btn-sm" 
+                                                    onclick="quickSolve({{ network.id }})" 
+                                                    title="Résolution rapide">
+                                                <i class="fas fa-play"></i>
+                                            </button>
+                                            {% endif %}
+                                            <a href="{% url 'calcul_flot:delete_network' network.id %}" 
+                                               class="btn btn-outline-danger btn-sm" 
+                                               title="Supprimer"
+                                               onclick="return confirm('Êtes-vous sûr de vouloir supprimer ce réseau ?')">
+                                                <i class="fas fa-trash"></i>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <div class="mb-4">
+                            <i class="fas fa-project-diagram text-muted" style="font-size: 4rem;"></i>
+                        </div>
+                        <h4 class="text-muted mb-3">Aucun réseau créé</h4>
+                        <p class="text-muted mb-4">
+                            Commencez par créer votre premier réseau pour résoudre des problèmes de flot maximal.
+                        </p>
+                        <a href="{% url 'calcul_flot:create_network' %}" class="btn btn-primary btn-lg">
+                            <i class="fas fa-plus me-2"></i>Créer mon premier réseau
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Start Guide -->
+<div class="row mt-5">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-rocket me-2"></i>
+                    Guide de démarrage rapide
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <div class="d-flex align-items-start">
+                            <div class="step-number">1</div>
+                            <div>
+                                <h6>Créez un réseau</h6>
+                                <p class="text-muted mb-0">Définissez vos nœuds source et puits, puis ajoutez les arcs avec leurs capacités.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="d-flex align-items-start">
+                            <div class="step-number">2</div>
+                            <div>
+                                <h6>Choisissez un algorithme</h6>
+                                <p class="text-muted mb-0">Sélectionnez Ford-Fulkerson, Manuel Bloch ou un autre algorithme selon vos besoins.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <div class="d-flex align-items-start">
+                            <div class="step-number">3</div>
+                            <div>
+                                <h6>Visualisez les résultats</h6>
+                                <p class="text-muted mb-0">Explorez la solution avec notre visualisation interactive et analysez les étapes.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Loading Modal -->
+<div class="modal fade" id="loadingModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-body text-center py-4">
+                <div class="loading-spinner mb-3"></div>
+                <h6>Résolution en cours...</h6>
+                <small class="text-muted">Veuillez patienter</small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[title]'));
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+    
+    // Add hover effects to network rows
+    const networkRows = document.querySelectorAll('.network-row');
+    networkRows.forEach(row => {
+        row.addEventListener('mouseenter', function() {
+            this.style.backgroundColor = '#f8f9fa';
+        });
+        
+        row.addEventListener('mouseleave', function() {
+            this.style.backgroundColor = '';
+        });
+    });
+});
+
+// Correction : rendre le bouton "Résolution rapide" fonctionnel sur la page d'accueil sans casser le reste
+async function quickSolve(networkId) {
+    const button = event.target.closest('button');
+    const originalContent = button.innerHTML;
+    try {
+        if (button) button.disabled = true;
+        if (typeof FlotApp !== "undefined" && FlotApp.showLoading) FlotApp.showLoading(button);
+
+        const response = await fetch(`/network/${networkId}/solve/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({
+                algorithm: 'ford_fulkerson',
+                trace_steps: true
+            })
+        });
+
+        if (response.ok) {
+            if (typeof FlotApp !== "undefined" && FlotApp.showNotification) {
+                FlotApp.showNotification('Réseau résolu avec succès !', 'success');
+            } else {
+                alert('Réseau résolu avec succès !');
+            }
+            setTimeout(() => {
+                window.location.reload();
+            }, 1200);
+        } else {
+            throw new Error('Erreur lors de la résolution');
+        }
+    } catch (error) {
+        if (typeof FlotApp !== "undefined" && FlotApp.showNotification) {
+            FlotApp.showNotification('Erreur lors de la résolution du réseau', 'danger');
+        } else {
+            alert('Erreur lors de la résolution du réseau');
+        }
+    } finally {
+        if (button) button.disabled = false;
+        if (typeof FlotApp !== "undefined" && FlotApp.hideLoading) FlotApp.hideLoading(button, originalContent);
+    }
+}
+
+// Refresh networks
+function refreshNetworks() {
+    const button = event.target.closest('button');
+    const originalContent = button.innerHTML;
+    
+    FlotApp.showLoading(button);
+    
+    setTimeout(() => {
+        window.location.reload();
+    }, 1000);
+}
+
+// Get CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+</script>
+{% endblock %}

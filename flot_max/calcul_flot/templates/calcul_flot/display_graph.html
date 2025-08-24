@@ -1,0 +1,538 @@
+{% extends 'flot_max/base.html' %}
+{% load static %}
+
+{% block title %}Graphique - {{ network.name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .graph-container {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 20px;
+        padding: 2rem;
+        margin: 2rem 0;
+        box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .graph-container::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(45deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%);
+        pointer-events: none;
+    }
+    
+    .graph-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 2rem;
+        position: relative;
+        z-index: 2;
+    }
+    
+    .graph-title {
+        color: white;
+        font-size: 2rem;
+        font-weight: 700;
+        text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        margin: 0;
+    }
+    
+    .graph-subtitle {
+        color: rgba(255,255,255,0.8);
+        font-size: 1.1rem;
+        margin-top: 0.5rem;
+    }
+    
+    .graph-actions {
+        display: flex;
+        gap: 1rem;
+        position: relative;
+        z-index: 2;
+    }
+    
+    .btn-graph {
+        background: rgba(255,255,255,0.2);
+        color: white;
+        border: 2px solid rgba(255,255,255,0.3);
+        padding: 0.75rem 1.5rem;
+        border-radius: 50px;
+        text-decoration: none;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        backdrop-filter: blur(10px);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    
+    .btn-graph:hover {
+        background: rgba(255,255,255,0.3);
+        border-color: rgba(255,255,255,0.5);
+        color: white;
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+    }
+    
+    .btn-graph i {
+        font-size: 1.2rem;
+    }
+    
+    .graph-display {
+        background: white;
+        border-radius: 15px;
+        padding: 2rem;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        position: relative;
+        z-index: 2;
+        text-align: center;
+    }
+    
+    .graph-image {
+        max-width: 100%;
+        height: auto;
+        border-radius: 10px;
+        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        transition: transform 0.3s ease;
+    }
+    
+    .graph-image:hover {
+        transform: scale(1.02);
+    }
+    
+    .graph-info {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1.5rem;
+        margin-top: 2rem;
+        position: relative;
+        z-index: 2;
+    }
+    
+    .info-card {
+        background: rgba(255,255,255,0.95);
+        padding: 1.5rem;
+        border-radius: 15px;
+        text-align: center;
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255,255,255,0.3);
+    }
+    
+    .info-card h4 {
+        color: #4a5568;
+        margin: 0 0 0.5rem 0;
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-weight: 600;
+    }
+    
+    .info-value {
+        color: #2d3748;
+        font-size: 1.5rem;
+        font-weight: 700;
+        margin: 0;
+    }
+    
+    .no-graph {
+        text-align: center;
+        padding: 3rem;
+        color: rgba(255,255,255,0.8);
+        position: relative;
+        z-index: 2;
+    }
+    
+    .no-graph i {
+        font-size: 4rem;
+        margin-bottom: 1rem;
+        opacity: 0.6;
+    }
+    
+    .error-message {
+        background: rgba(220, 53, 69, 0.1);
+        border: 1px solid rgba(220, 53, 69, 0.3);
+        color: #dc3545;
+        padding: 1rem;
+        border-radius: 10px;
+        margin: 1rem 0;
+    }
+    
+    .network-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1rem;
+        margin: 2rem 0;
+        position: relative;
+        z-index: 2;
+    }
+    
+    .stat-item {
+        background: rgba(255,255,255,0.1);
+        padding: 1rem;
+        border-radius: 10px;
+        text-align: center;
+        border: 1px solid rgba(255,255,255,0.2);
+    }
+    
+    .stat-label {
+        color: rgba(255,255,255,0.8);
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        margin-bottom: 0.5rem;
+        font-weight: 600;
+    }
+    
+    .stat-value {
+        color: white;
+        font-size: 1.2rem;
+        font-weight: 700;
+    }
+    
+    .download-section {
+        margin-top: 2rem;
+        padding-top: 2rem;
+        border-top: 1px solid rgba(255,255,255,0.2);
+        position: relative;
+        z-index: 2;
+    }
+    
+    .download-title {
+        color: white;
+        font-size: 1.2rem;
+        margin-bottom: 1rem;
+        text-align: center;
+    }
+    
+    .download-buttons {
+        display: flex;
+        justify-content: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+    }
+    
+    .btn-download {
+        background: rgba(76, 175, 80, 0.2);
+        border: 2px solid rgba(76, 175, 80, 0.4);
+        color: #4CAF50;
+        padding: 0.5rem 1rem;
+        border-radius: 25px;
+        text-decoration: none;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        font-size: 0.9rem;
+    }
+    
+    .btn-download:hover {
+        background: rgba(76, 175, 80, 0.3);
+        border-color: rgba(76, 175, 80, 0.6);
+        color: #4CAF50;
+        transform: translateY(-1px);
+    }
+    
+    @media (max-width: 768px) {
+        .graph-header {
+            flex-direction: column;
+            gap: 1rem;
+            text-align: center;
+        }
+        
+        .graph-actions {
+            justify-content: center;
+        }
+        
+        .graph-container {
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+        
+        .graph-title {
+            font-size: 1.5rem;
+        }
+        
+        .btn-graph {
+            padding: 0.5rem 1rem;
+            font-size: 0.9rem;
+        }
+    }
+    
+    .zoom-controls {
+        position: absolute;
+        top: 1rem;
+        right: 1rem;
+        display: flex;
+        gap: 0.5rem;
+        z-index: 10;
+    }
+    
+    .zoom-btn {
+        background: rgba(0,0,0,0.7);
+        color: white;
+        border: none;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.3s ease;
+    }
+    
+    .zoom-btn:hover {
+        background: rgba(0,0,0,0.9);
+        transform: scale(1.1);
+    }
+    
+    .graph-wrapper {
+        position: relative;
+        overflow: hidden;
+        border-radius: 10px;
+    }
+    
+    .fullscreen-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.9);
+        display: none;
+        justify-content: center;
+        align-items: center;
+        z-index: 1000;
+        padding: 2rem;
+    }
+    
+    .fullscreen-content {
+        max-width: 95%;
+        max-height: 95%;
+        position: relative;
+    }
+    
+    .close-fullscreen {
+        position: absolute;
+        top: -2rem;
+        right: -2rem;
+        background: white;
+        color: black;
+        border: none;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        cursor: pointer;
+        font-size: 1.2rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <!-- Contrôles d'export/import -->
+            <div class="mb-3">
+                <button class="btn btn-primary" onclick="exportNetwork()">
+                    <i class="fas fa-file-export"></i> Exporter
+                </button>
+                <form class="d-inline-block" method="post" action="{% url 'calcul_flot:import_network_data' %}" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="file" id="network_file" name="network_file" style="display: none;" accept=".json" onchange="this.form.submit()">
+                    <button type="button" class="btn btn-secondary" onclick="document.getElementById('network_file').click()">
+                        <i class="fas fa-file-import"></i> Importer
+                    </button>
+                </form>
+            </div>
+            
+            <!-- Conteneur du graphe -->
+            <div id="network-container" style="height: 600px;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Code de visualisation avec vis.js
+    const nodes = new vis.DataSet({{ nodes_json|safe }});
+    const edges = new vis.DataSet({{ edges_json|safe }});
+    
+    const container = document.getElementById('network-container');
+    const data = { nodes, edges };
+    const options = {
+        nodes: {
+            shape: 'circle',
+            size: 30,
+            font: { size: 14 }
+        },
+        edges: {
+            arrows: 'to',
+            font: { align: 'middle' }
+        },
+        physics: true
+    };
+    
+    const network = new vis.Network(container, data, options);
+    
+    function exportNetwork() {
+        window.location.href = "{% url 'calcul_flot:export_network_data' network.id %}";
+    }
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentZoom = 1;
+const zoomStep = 0.2;
+const minZoom = 0.5;
+const maxZoom = 3;
+
+function zoomIn() {
+    if (currentZoom < maxZoom) {
+        currentZoom += zoomStep;
+        applyZoom();
+    }
+}
+
+function zoomOut() {
+    if (currentZoom > minZoom) {
+        currentZoom -= zoomStep;
+        applyZoom();
+    }
+}
+
+function resetZoom() {
+    currentZoom = 1;
+    applyZoom();
+}
+
+function applyZoom() {
+    const img = document.getElementById('networkGraph');
+    if (img) {
+        img.style.transform = `scale(${currentZoom})`;
+        img.style.transformOrigin = 'center center';
+        img.style.transition = 'transform 0.3s ease';
+    }
+}
+
+function toggleFullscreen() {
+    const overlay = document.getElementById('fullscreenOverlay');
+    if (overlay.style.display === 'flex') {
+        overlay.style.display = 'none';
+        document.body.style.overflow = 'auto';
+    } else {
+        overlay.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+    }
+}
+
+function downloadImage() {
+    const img = document.getElementById('networkGraph');
+    if (img) {
+        const link = document.createElement('a');
+        link.download = `network_{{ network.id }}_{{ network.name|slugify }}.png`;
+        link.href = img.src;
+        link.click();
+    }
+}
+
+// Gestion du zoom avec la molette de la souris
+document.getElementById('networkGraph')?.addEventListener('wheel', function(e) {
+    e.preventDefault();
+    if (e.deltaY < 0) {
+        zoomIn();
+    } else {
+        zoomOut();
+    }
+});
+
+// Gestion du glisser-déposer pour déplacer l'image
+let isDragging = false;
+let startX, startY, initialX = 0, initialY = 0;
+
+document.getElementById('networkGraph')?.addEventListener('mousedown', function(e) {
+    if (currentZoom > 1) {
+        isDragging = true;
+        startX = e.clientX - initialX;
+        startY = e.clientY - initialY;
+        this.style.cursor = 'grabbing';
+    }
+});
+
+document.addEventListener('mousemove', function(e) {
+    if (isDragging) {
+        e.preventDefault();
+        initialX = e.clientX - startX;
+        initialY = e.clientY - startY;
+        
+        const img = document.getElementById('networkGraph');
+        img.style.transform = `scale(${currentZoom}) translate(${initialX/currentZoom}px, ${initialY/currentZoom}px)`;
+    }
+});
+
+document.addEventListener('mouseup', function() {
+    if (isDragging) {
+        isDragging = false;
+        const img = document.getElementById('networkGraph');
+        img.style.cursor = 'grab';
+    }
+});
+
+// Fermer le plein écran avec Échap
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        const overlay = document.getElementById('fullscreenOverlay');
+        if (overlay.style.display === 'flex') {
+            toggleFullscreen();
+        }
+    }
+});
+
+// Animation d'entrée
+document.addEventListener('DOMContentLoaded', function() {
+    const graphContainer = document.querySelector('.graph-container');
+    graphContainer.style.opacity = '0';
+    graphContainer.style.transform = 'translateY(20px)';
+    
+    setTimeout(() => {
+        graphContainer.style.transition = 'all 0.8s ease';
+        graphContainer.style.opacity = '1';
+        graphContainer.style.transform = 'translateY(0)';
+    }, 100);
+    
+    // Animation des cartes d'information
+    const infoCards = document.querySelectorAll('.info-card, .stat-item');
+    infoCards.forEach((card, index) => {
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(20px)';
+        
+        setTimeout(() => {
+            card.style.transition = 'all 0.6s ease';
+            card.style.opacity = '1';
+            card.style.transform = 'translateY(0)';
+        }, 200 + index * 100);
+    });
+});
+
+// Indicateur de chargement pour les téléchargements
+document.querySelectorAll('.btn-download').forEach(btn => {
+    btn.addEventListener('click', function(e) {
+        if (!this.href || this.href === '#') return;
+        
+        const originalText = this.innerHTML;
+        this.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Téléchargement...';
+        this.style.pointerEvents = 'none';
+        
+        setTimeout(() => {
+            this.innerHTML = originalText;
+            this.style.pointerEvents = 'auto';
+        }, 2000);
+    });
+});
+</script>
+{% endblock %}

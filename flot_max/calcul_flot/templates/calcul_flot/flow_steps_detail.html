@@ -1,0 +1,183 @@
+{% extends 'flot_max/base.html' %}
+
+{% block title %}Étapes de calcul - {{ network.name }}{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.css">
+<style>
+    #network-container {
+        width: 100%;
+        height: 500px;
+        border: 2px solid #ddd;
+        border-radius: 8px;
+    }
+    .step-info {
+        padding: 15px;
+        border-radius: 8px;
+        background: #f8f9fa;
+        margin: 10px 0;
+    }
+    .step-controls {
+        margin: 20px 0;
+        text-align: center;
+    }
+    .step-counter {
+        font-size: 1.2em;
+        font-weight: bold;
+        margin: 0 15px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-project-diagram me-2"></i>
+                        Visualisation des étapes
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div id="network-container"></div>
+                    
+                    <div class="step-controls">
+                        <button class="btn btn-outline-primary" onclick="firstStep()">
+                            <i class="fas fa-fast-backward"></i> Début
+                        </button>
+                        <button class="btn btn-outline-primary" onclick="previousStep()">
+                            <i class="fas fa-step-backward"></i> Précédent
+                        </button>
+                        <span class="step-counter">
+                            Étape <span id="current-step">1</span>/<span id="total-steps">{{ total_steps }}</span>
+                        </span>
+                        <button class="btn btn-outline-primary" onclick="nextStep()">
+                            Suivant <i class="fas fa-step-forward"></i>
+                        </button>
+                        <button class="btn btn-outline-primary" onclick="lastStep()">
+                            Fin <i class="fas fa-fast-forward"></i>
+                        </button>
+                    </div>
+
+                    <div class="step-info">
+                        <h6>Informations de l'étape</h6>
+                        <p>Flot actuel : <span id="current-flow">0</span></p>
+                        <div id="path-info" style="display: none;">
+                            <p>Chemin augmentant : <span id="path-text"></span></p>
+                            <p>Augmentation : <span id="path-flow">0</span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Initialisation des données
+const nodes = new vis.DataSet({{ nodes_json|safe }});
+const edges = new vis.DataSet({{ edges_json|safe }});
+const steps = {{ steps_json|safe }};
+let currentStepIndex = 0;
+
+// Configuration du réseau
+const container = document.getElementById('network-container');
+const options = {
+    nodes: {
+        shape: 'circle',
+        size: 30,
+        font: { size: 16, color: '#ffffff' },
+        borderWidth: 2
+    },
+    edges: {
+        arrows: { to: { enabled: true } },
+        font: { size: 12, align: 'middle' },
+        width: 2
+    },
+    physics: false
+};
+
+// Création du réseau
+const network = new vis.Network(container, { nodes, edges }, options);
+
+function updateDisplay() {
+    if (!steps || steps.length === 0) return;
+    
+    const step = steps[currentStepIndex];
+    
+    // Mise à jour du compteur et du flot
+    document.getElementById('current-step').textContent = currentStepIndex + 1;
+    document.getElementById('current-flow').textContent = step.flow_value;
+    
+    // Mise à jour du chemin augmentant
+    const pathInfo = document.getElementById('path-info');
+    if (step.augmenting_path && step.augmenting_path.length > 0) {
+        document.getElementById('path-text').textContent = step.augmenting_path.join(' → ');
+        document.getElementById('path-flow').textContent = step.path_flow;
+        pathInfo.style.display = 'block';
+    } else {
+        pathInfo.style.display = 'none';
+    }
+    
+    // Mise à jour des arcs
+    edges.forEach(edge => {
+        const flow = step.flow[edge.from]?.[edge.to] || 0;
+        edge.label = `${flow}/${edge.capacity}`;
+        
+        if (step.augmenting_path && isInPath(edge, step.augmenting_path)) {
+            edge.color = { color: '#ff9800', width: 3 };
+        } else if (flow === edge.capacity) {
+            edge.color = { color: '#dc3545' };
+        } else if (flow > 0) {
+            edge.color = { color: '#28a745' };
+        } else {
+            edge.color = { color: '#6c757d' };
+        }
+        
+        edges.update(edge);
+    });
+}
+
+function isInPath(edge, path) {
+    for (let i = 0; i < path.length - 1; i++) {
+        if (path[i] === edge.from && path[i + 1] === edge.to) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Fonctions de navigation
+function firstStep() {
+    currentStepIndex = 0;
+    updateDisplay();
+}
+
+function previousStep() {
+    if (currentStepIndex > 0) {
+        currentStepIndex--;
+        updateDisplay();
+    }
+}
+
+function nextStep() {
+    if (currentStepIndex < steps.length - 1) {
+        currentStepIndex++;
+        updateDisplay();
+    }
+}
+
+function lastStep() {
+    currentStepIndex = steps.length - 1;
+    updateDisplay();
+}
+
+// Initialisation
+document.addEventListener('DOMContentLoaded', () => {
+    updateDisplay();
+});
+</script>
+{% endblock %}

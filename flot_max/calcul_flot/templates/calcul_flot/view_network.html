@@ -1,0 +1,637 @@
+{% extends 'flot_max/base.html' %}
+
+{% block title %}{{ network.name }} - Détails du Réseau{% endblock %}
+
+{% block extra_head %}
+<!-- Chargement de vis.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/vis/4.21.0/vis.min.css">
+<style>
+    #network-container {
+        width: 100%;
+        height: 600px;
+        border: 2px solid #ddd;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    
+    .control-panel {
+        background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+        border: 1px solid #dee2e6;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+    
+    .flow-value {
+        font-size: 2rem;
+        font-weight: bold;
+        color: #007bff;
+        text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+    }
+    
+    .legend-item {
+        display: flex;
+        align-items: center;
+        margin-bottom: 8px;
+        padding: 4px 8px;
+        border-radius: 4px;
+        transition: background-color 0.2s;
+    }
+    
+    .legend-item:hover {
+        background-color: #f8f9fa;
+    }
+    
+    .color-box {
+        width: 20px;
+        height: 20px;
+        margin-right: 12px;
+        border-radius: 3px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    
+    .saturated-edge {
+        background-color: #ffe6e6;
+        color: #d63384;
+        font-weight: bold;
+    }
+    
+    .animation-controls {
+        background-color: #f8f9fa;
+        padding: 15px;
+        border-radius: 8px;
+        margin-top: 15px;
+    }
+    
+    .step-info {
+        background: linear-gradient(135deg, #e3f2fd 0%, #f3e5f5 100%);
+        border: 1px solid #bbdefb;
+        border-radius: 6px;
+        padding: 12px;
+        margin-top: 10px;
+        font-size: 0.9rem;
+    }
+    
+    .stats-card {
+        text-align: center;
+        padding: 20px;
+        border-radius: 8px;
+        margin-bottom: 15px;
+    }
+    
+    .stats-number {
+        font-size: 2rem;
+        font-weight: bold;
+        margin-bottom: 5px;
+    }
+    
+    .stats-label {
+        color: #6c757d;
+        font-size: 0.9rem;
+    }
+    
+    .edge-info {
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+    
+    .edge-info:hover {
+        background-color: #f8f9fa;
+    }
+    
+    .btn-zoom {
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .network-header {
+        background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+        color: white;
+        border-radius: 8px 8px 0 0;
+    }
+    
+    .algorithm-badge {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 1000;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    {% csrf_token %}
+    <div class="col-lg-9">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">{{ network.name }}</h4>
+                <div class="d-flex gap-2">
+                    {% if latest_solution %}
+                    <a href="{% url 'calcul_flot:view_solution_steps' latest_solution.id %}" class="btn btn-outline-info">
+                        <i class="fas fa-project-diagram"></i> Visualiser les étapes
+                    </a>
+                    {% endif %}
+                    <div class="dropdown">
+                        <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                            <i class="fas fa-calculator me-2"></i>Calculer le flot
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li>
+                                <button class="dropdown-item" type="button" data-algorithm="ford_fulkerson" onclick="calculateFlow('ford_fulkerson')">
+                                    Ford-Fulkerson
+                                </button>
+                            </li>
+                            <li>
+                                <button class="dropdown-item" type="button" data-algorithm="manuel_bloch" onclick="calculateFlow('manuel_bloch')">
+                                    Manuel Bloch
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                    <!-- Ne garder que le bouton Flot Maximal -->
+                    <button class="btn btn-info" onclick="showMaxFlow()">
+                        <i class="fas fa-trophy"></i> Flot Maximal
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div id="network-container" style="height: 600px;"></div>
+                
+                <!-- Panneau des statistiques -->
+                <div id="stats-panel" class="card mt-3" style="display: none;">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0" id="stats-title">Statistiques</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="alert alert-info">
+                                    <h6>Flot total: <span id="total-flow">0</span></h6>
+                                    <h6>Arcs saturés: <span id="saturated-edges">0</span></h6>
+                                    <h6>Taux d'utilisation: <span id="usage-rate">0%</span></h6>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="alert alert-success">
+                                    <h6>Capacité totale: <span id="total-capacity">0</span></h6>
+                                    <h6>Arcs utilisés: <span id="used-edges">0</span></h6>
+                                    <h6>Arcs inutilisés: <span id="unused-edges">0</span></h6>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="edge-details" class="mt-3" style="display: none;">
+                            <h6>État des arcs:</h6>
+                            <table class="table table-sm">
+                                <thead>
+                                    <tr>
+                                        <th>De</th>
+                                        <th>Vers</th>
+                                        <th>Capacité</th>
+                                        <th>Flot</th>
+                                        <th>État</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="edge-stats-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tableau des arcs -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fas fa-table me-2"></i>État des arcs
+                        </h5>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>De</th>
+                                        <th>Vers</th>
+                                        <th>Capacité</th>
+                                        <th>Flot</th>
+                                        <th>État</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="edge-stats-body">
+                                    {% for edge in edges %}
+                                    <tr id="edge-row-{{ edge.id }}" data-from="{{ edge.from_node }}" data-to="{{ edge.to_node }}">
+                                        <td>{{ edge.from_node }}</td>
+                                        <td>{{ edge.to_node }}</td>
+                                        <td class="capacity">{{ edge.capacity }}</td>
+                                        <td class="flow">0</td>
+                                        <td class="status">
+                                            <span class="badge bg-secondary">Non utilisé</span>
+                                        </td>
+                                        <td>
+                                            <button class="btn btn-sm btn-outline-primary" onclick="editEdge('{{ edge.id }}')">
+                                                <i class="fas fa-edit"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-3">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Informations</h5>
+            </div>
+            <div class="card-body">
+                <p><strong>Source:</strong> {{ network.source_node }}</p>
+                <p><strong>Puits:</strong> {{ network.sink_node }}</p>
+                <p><strong>Nombre d'arcs:</strong> {{ edges|length }}</p>
+                {% if latest_solution %}
+                <p><strong>Flot maximal:</strong> {{ latest_solution.max_flow_value }}</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Initialisation des données
+const nodes = new vis.DataSet({{ nodes_json|safe }});
+const edges = new vis.DataSet({{ edges_json|safe }});
+const networkId = {{ network.id }};
+const networkContainer = document.getElementById('network-container');
+const data = { nodes, edges };
+const options = {
+    nodes: {
+        shape: 'circle',
+        size: 30,
+        font: { size: 16, color: '#ffffff' },
+        color: {
+            border: '#2B7CE9',
+            background: '#97C2FC'
+        }
+    },
+    edges: {
+        arrows: 'to',
+        font: { align: 'middle' },
+        width: 2,
+        color: {
+            color: '#848484',
+            highlight: '#848484',
+            hover: '#848484'
+        }
+    },
+    physics: {
+        enabled: true,
+        barnesHut: {
+            gravitationalConstant: -2000,
+            centralGravity: 0.3,
+            springLength: 150
+        },
+        stabilization: {
+            iterations: 2500
+        }
+    },
+    manipulation: {
+        enabled: true,
+        addNode: function (data, callback) {
+            let nodeName = prompt("Nom du nouveau nœud :");
+            if (nodeName && nodeName.trim() !== "") {
+                data.label = nodeName.trim();
+                data.id = nodeName.trim();
+                callback(data);
+            }
+        },
+        addEdge: function (edgeData, callback) {
+            let capacity = prompt("Capacité de l'arc :", "1");
+            if (capacity !== null && !isNaN(capacity) && parseFloat(capacity) >= 0) {
+                edgeData.capacity = parseFloat(capacity);
+                if (edgeData.from === edgeData.to) {
+                    alert("Impossible de créer une boucle.");
+                    return;
+                }
+                fetch(`/api/network/${networkId}/add-edge/`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken'),
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        from_node: edgeData.from,
+                        to_node: edgeData.to,
+                        capacity: edgeData.capacity
+                    })
+                }).then(async resp => {
+                    if (resp.ok) {
+                        showNotification('Arc ajouté avec succès', 'success');
+                        setTimeout(() => window.location.reload(), 800);
+                    } else {
+                        let msg = "Erreur lors de l'ajout de l'arc";
+                        try {
+                            const err = await resp.json();
+                            if (err.error) msg = err.error;
+                        } catch {}
+                        showNotification(msg, 'danger');
+                    }
+                }).catch(() => {
+                    showNotification("Erreur réseau lors de l'ajout de l'arc", 'danger');
+                });
+            }
+        },
+        editEdge: function (edgeData, callback) {
+            if (!edgeData.id) {
+                showNotification("ID d'arc invalide pour la modification", 'danger');
+                return;
+            }
+            let newCapacity = prompt('Nouvelle capacité:', edgeData.capacity);
+            if (newCapacity !== null && !isNaN(newCapacity) && parseFloat(newCapacity) >= 0) {
+                edgeData.capacity = parseFloat(newCapacity);
+                fetch(`/api/edge/${edgeData.id}/update/`, {
+                    method: 'PUT',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken'),
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ capacity: edgeData.capacity })
+                }).then(async resp => {
+                    if (resp.ok) {
+                        showNotification('Capacité modifiée avec succès', 'success');
+                        setTimeout(() => window.location.reload(), 800);
+                    } else {
+                        let msg = "Erreur lors de la modification";
+                        try {
+                            const err = await resp.json();
+                            if (err.error) msg = err.error;
+                        } catch {}
+                        showNotification(msg, 'danger');
+                    }
+                }).catch(() => {
+                    showNotification("Erreur réseau lors de la modification", 'danger');
+                });
+            }
+        },
+        deleteEdge: function (edgeData, callback) {
+            // Correction : vis.js envoie un objet {id, ...} ou un tableau d'objets
+            let ids = [];
+            if (Array.isArray(edgeData.edges)) {
+                // vis.js >= 4.21.0 envoie {edges: [id, ...], nodes: [...]}
+                ids = edgeData.edges;
+            } else if (Array.isArray(edgeData)) {
+                ids = edgeData.map(e => e.id);
+            } else if (edgeData && edgeData.id) {
+                ids = [edgeData.id];
+            }
+            if (!ids.length) {
+                showNotification("ID d'arc invalide pour la suppression", 'danger');
+                return;
+            }
+            let deletedCount = 0;
+            ids.forEach(function(edgeId) {
+                if (!edgeId || isNaN(edgeId)) {
+                    showNotification("ID d'arc invalide pour la suppression", 'danger');
+                    return;
+                }
+                fetch(`/api/edge/${edgeId}/delete/`, {
+                    method: 'DELETE',
+                    headers: {
+                        'X-CSRFToken': getCookie('csrftoken'),
+                        'Content-Type': 'application/json'
+                    }
+                }).then(async resp => {
+                    if (resp.ok) {
+                        deletedCount++;
+                        if (deletedCount === ids.length) {
+                            callback(edgeData);
+                            showNotification('Arc supprimé', 'success');
+                            setTimeout(() => window.location.reload(), 800);
+                        }
+                    } else {
+                        let msg = "Erreur lors de la suppression";
+                        try {
+                            const err = await resp.json();
+                            if (err.error) msg = err.error;
+                        } catch {}
+                        showNotification(msg, 'danger');
+                    }
+                }).catch(() => {
+                    showNotification("Erreur réseau lors de la suppression", 'danger');
+                });
+            });
+        }
+    }
+};
+
+const network = new vis.Network(networkContainer, data, options);
+
+// --- Correction : affichage correct du graphe pour chaque bouton ---
+
+// Affiche le graphe du flot complet (manuel_bloch)
+async function showCompleteFlow() {
+    try {
+        const response = await fetch(`/api/network/${networkId}/complete-flow/`, {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            }
+        });
+        if (!response.ok) throw new Error('Erreur lors de la récupération du flot complet');
+        const data = await response.json();
+        updateNetworkDisplay(data.flow);
+        updateStats(data.stats);
+        document.getElementById('total-flow').textContent = data.flow_value;
+    } catch (error) {
+        showNotification('Erreur lors de l\'affichage du flot complet', 'danger');
+    }
+}
+
+// Affiche le graphe du flot maximal (ford_fulkerson)
+async function showMaxFlow() {
+    try {
+        const response = await fetch(`/api/network/${networkId}/max-flow/`, {
+            method: 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            }
+        });
+        if (!response.ok) throw new Error('Erreur lors de la récupération du flot maximal');
+        const data = await response.json();
+        updateNetworkDisplay(data.flow);
+        updateStats(data.stats);
+        document.getElementById('total-flow').textContent = data.max_flow_value;
+    } catch (error) {
+        showNotification('Erreur lors de l\'affichage du flot maximal', 'danger');
+    }
+}
+
+// Met à jour le graphe vis.js selon les données de flot
+function updateNetworkDisplay(flowData) {
+    if (!flowData) return;
+    const allEdges = edges.get();
+    allEdges.forEach(edge => {
+        const flow = flowData[edge.from]?.[edge.to] || 0;
+        const capacity = edge.capacity;
+        edges.update({
+            id: edge.id,
+            label: `${flow}/${capacity}`,
+            width: flow === capacity ? 3 : (flow > 0 ? 2 : 1),
+            color: {
+                color: flow === capacity ? '#dc3545' : flow > 0 ? '#198754' : '#6c757d'
+            }
+        });
+    });
+    updateEdgesTable(flowData);
+    network.redraw();
+}
+
+// Correction : calculer le flot maximal par la méthode combinée si choisi
+async function calculateFlow(algorithm = 'ford_fulkerson') {
+    const button = document.querySelector(`[data-algorithm="${algorithm}"]`);
+    if (!button) return;
+    try {
+        button.disabled = true;
+        button.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Calcul en cours...';
+        const response = await fetch(`/network/${networkId}/solve/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({
+                algorithm: algorithm,
+                trace_steps: true
+            })
+        });
+        if (!response.ok) throw new Error('Erreur lors du calcul');
+        const data = await response.json();
+        if (data.success) {
+            updateNetworkDisplay(data.flow_data || data.flow);
+            updateStats(data.stats || {});
+            showNotification('Calcul effectué avec succès!', 'success');
+        }
+    } catch (error) {
+        showNotification('Erreur lors du calcul', 'danger');
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.innerHTML = algorithm === 'ford_fulkerson' ? 'Ford-Fulkerson'
+                : algorithm === 'manuel_bloch_ff' ? 'Manuel Bloch + Ford-Fulkerson'
+                : 'Manuel Bloch';
+        }
+    }
+}
+
+// Mettre à jour les statistiques
+function updateStats(stats) {
+    if (!stats) return;
+    
+    // Mettre à jour les valeurs dans l'interface
+    const elements = {
+        'total-flow': stats.total_flow,
+        'saturated-edges': stats.saturated_edges,
+        'usage-rate': `${stats.usage_rate}%`,
+        'total-capacity': stats.total_capacity,
+        'used-edges': stats.used_edges,
+        'unused-edges': stats.unused_edges
+    };
+    
+    for (const [id, value] of Object.entries(elements)) {
+        const element = document.getElementById(id);
+        if (element) element.textContent = value;
+    }
+}
+
+// Mettre à jour le tableau des arcs
+function updateEdgesTable(flowData) {
+    if (!flowData) return;
+    
+    const rows = document.querySelectorAll('[id^="edge-row-"]');
+    rows.forEach(row => {
+        const fromNode = row.getAttribute('data-from');
+        const toNode = row.getAttribute('data-to');
+        const flow = flowData[fromNode]?.[toNode] || 0;
+        
+        const flowCell = row.querySelector('.flow');
+        const statusCell = row.querySelector('.status');
+        const capacity = parseFloat(row.querySelector('.capacity').textContent);
+        
+        if (flowCell) flowCell.textContent = flow;
+        
+        if (statusCell) {
+            let status, className;
+            if (flow === capacity) {
+                status = 'Saturé';
+                className = 'danger';
+            } else if (flow > 0) {
+                status = 'Utilisé';
+                className = 'success';
+            } else {
+                status = 'Non utilisé';
+                className = 'secondary';
+            }
+            statusCell.innerHTML = `<span class="badge bg-${className}">${status}</span>`;
+        }
+    });
+}
+
+// Fonction utilitaire pour récupérer le CSRF token
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+// Fonction simple de notification
+function showNotification(message, type = 'info') {
+    // type: 'success', 'danger', 'warning', 'info'
+    let notif = document.createElement('div');
+    notif.className = `alert alert-${type}`;
+    notif.textContent = message;
+    notif.style.position = 'fixed';
+    notif.style.top = '20px';
+    notif.style.right = '20px';
+    notif.style.zIndex = 9999;
+    document.body.appendChild(notif);
+    setTimeout(() => notif.remove(), 3000);
+}
+
+// Initialisation
+document.addEventListener('DOMContentLoaded', function() {
+    // Si une solution existe, mettre à jour le graphe
+    if (typeof latestSolution !== 'undefined' && latestSolution) {
+        updateNetworkDisplay(latestSolution.flow_data);
+        updateStats(latestSolution.stats);
+    }
+    
+    // Désactiver la physique après stabilisation
+    network.once('stabilizationIterationsDone', function() {
+        network.setOptions({ physics: false });
+    });
+});
+</script>
+{% endblock %}
